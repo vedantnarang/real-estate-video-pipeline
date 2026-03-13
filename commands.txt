@@ -1,0 +1,29 @@
+# Avacasa Image-to-Video Project Startup Commands
+
+You need to open TWO separate terminal windows to run this application.
+
+--------------------------------------------------
+Terminal 1: Start the Python Backend (Database + API)
+--------------------------------------------------
+1. Navigate to the backend folder:
+   cd "c:\Users\vedan\Desktop\avacasa image to video\backend-py"
+   
+2. Activate your virtual environment (if you are using one):
+   venv\Scripts\activate
+   
+3. Run the FastAPI server:
+   uvicorn main:app --port 8000 --reload
+
+--------------------------------------------------
+Terminal 2: Start the React Frontend (UI)
+--------------------------------------------------
+1. Navigate to the frontend folder:
+   cd "c:\Users\vedan\Desktop\avacasa image to video\frontend"
+   
+2. Start the Vite development server:
+   npm run dev
+   
+--------------------------------------------------
+Once both are running:
+--------------------------------------------------
+Open your browser and jump to: http://localhost:5173/

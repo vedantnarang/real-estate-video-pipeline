@@ -1,0 +1,27 @@
+# Root .gitignore to protect keys and ignore unnecessary files
+
+# Dependencies
+node_modules/
+venv/
+env/
+
+# Environment files
+.env
+.env*
+.env.local
+
+# Databases
+*.db
+*.sqlite3
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Misc
+dist/
+__pycache__/

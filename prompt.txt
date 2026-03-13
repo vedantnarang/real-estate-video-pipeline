@@ -1,0 +1,11 @@
+STRICT RULES — FOLLOW EXACTLY:
+
+1) ZERO HALLUCINATION: Do NOT add, remove, modify, or hallucinate ANY object, person, furniture, wall, window, door, plant, or architectural element. Every single pixel of content must come from the provided image ONLY.
+
+2) CAMERA: Use extremely smooth and slow cinematic camera movement — choose ONE of: slow dolly forward, gentle horizontal pan, subtle vertical tilt, or smooth parallax drift. Camera speed must be very slow and steady with no jerky transitions.
+
+3) FORBIDDEN: No morphing objects. No appearing/disappearing elements. No changing colors or lighting. No lens flares. No particle effects. No text or titles. No split screens.
+
+4) AUDIO: Subtle ambient natural sound ONLY — gentle wind, distant birds, soft room tone. Absolutely NO music, NO soundtrack, NO voiceover, NO sound effects.
+
+5) STABILITY: The scene must feel like a real camera slowly moving through a real space. Walls stay walls. Floors stay floors. Nothing warps, stretches, or transforms.

@@ -1,0 +1,212 @@
+{
+    "name": "Avacasa — Image to Video Pipeline",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "image-to-video",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "id": "node-01",
+            "name": "1. Webhook",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2,
+            "position": [
+                0,
+                0
+            ],
+            "webhookId": "image-to-video"
+        },
+        {
+            "parameters": {
+                "jsCode": "// Parse request body.\n// Expected:\n// {\n//   \"seedream_api_key\": \"...\",\n//   \"seedance_api_key\": \"...\",\n//   \"images\": [\"https://...\", ...]\n// }\n\nconst body = $input.first().json.body || $input.first().json;\nconst urls = body.images;\nconst seedreamKey = body.seedream_api_key || body.ark_api_key || '';\nconst seedanceKey = body.seedance_api_key || body.ark_api_key || '';\n\nif (!seedanceKey) throw new Error('Missing \"seedance_api_key\" in request body.');\nif (!Array.isArray(urls) || urls.length === 0) throw new Error('Missing \"images\" array in request body.');\n\n// Convert Google Drive share links.\n// Uses lh3.googleusercontent.com CDN format — this is a direct image URL\n// that works for files shared as \"Anyone with the link\", no redirect chain.\nfunction resolveUrl(url, i) {\n  if (typeof url !== 'string' || !url.startsWith('http')) return null;\n  const driveMatch = url.match(/\\/d\\/([a-zA-Z0-9_-]+)/);\n  if (driveMatch) {\n    const fileId = driveMatch[1];\n    return {\n      fileName: `drive_image_${i}.jpg`,\n      imageRef: `https://lh3.googleusercontent.com/d/${fileId}`,\n      isDrive: true\n    };\n  }\n  return { fileName: url.split('/').pop().split('?')[0] || `image_${i}`, imageRef: url, isDrive: false };\n}\n\nconst images = urls.map((u, i) => resolveUrl(u, i)).filter(Boolean);\nif (images.length === 0) throw new Error('No valid URLs found.');\n\nconst needsNormalization = images.length > 4;\n\nreturn [{ json: { seedreamKey, seedanceKey, images, needsNormalization } }];"
+            },
+            "id": "node-02",
+            "name": "2. Read Images",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                260,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "loose"
+                    },
+                    "conditions": [
+                        {
+                            "id": "cond-01",
+                            "leftValue": "={{ $json.needsNormalization }}",
+                            "rightValue": true,
+                            "operator": {
+                                "type": "boolean",
+                                "operation": "equals"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "node-03",
+            "name": "3. IF: More Than 4 Images?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                520,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Normalize ALL images via Seedream.\nconst { seedreamKey, seedanceKey, images } = $input.first().json;\nconst normalized = [];\n\nfor (const img of images) {\n  let finalRef = img.imageRef;\n  let wasNormalized = false;\n  let errorMsg = null;\n\n  try {\n    const imgResponse = await this.helpers.httpRequest({\n      method: 'GET',\n      url: img.imageRef,\n      encoding: 'arraybuffer',\n      returnFullResponse: true,\n      followRedirect: true,\n      timeout: 30000\n    });\n    const contentType = imgResponse.headers['content-type'] || 'image/jpeg';\n    const mimeType = contentType.split(';')[0].trim();\n    const base64 = Buffer.from(imgResponse.body).toString('base64');\n    const dataUri = `data:${mimeType};base64,${base64}`;\n\n    const seedreamRes = await this.helpers.httpRequest({\n      method: 'POST',\n      url: 'https://ark.ap-southeast.bytepluses.com/api/v3/images/generations',\n      headers: { 'Authorization': `Bearer ${seedreamKey}`, 'Content-Type': 'application/json' },\n      body: JSON.stringify({\n        model: 'seedream-5-0-260128',\n        prompt: 'Upscale and enhance image quality. CRITICAL: Identify and completely remove any property dealer logos, watermarks, text overlays, phone numbers, or artificial filters. Seamlessly blend the background where the logos were removed. Keep all objects, people, furniture, architecture, and spatial layout exactly as they are. Do not add, remove, or hallucinate any element of the actual property.',\n        image: dataUri,\n        size: '2K'\n      }),\n      timeout: 120000\n    });\n\n    if (seedreamRes && seedreamRes.data && seedreamRes.data[0] && seedreamRes.data[0].url) {\n      finalRef = seedreamRes.data[0].url;\n      wasNormalized = true;\n    } else {\n      errorMsg = 'Seedream returned no URL: ' + JSON.stringify(seedreamRes).slice(0, 200);\n    }\n  } catch (err) {\n    errorMsg = 'Error: ' + err.message;\n  }\n\n  normalized.push({ fileName: img.fileName, imageRef: finalRef, normalized: wasNormalized, errorMsg });\n}\n\nreturn [{ json: { seedanceKey, images: normalized } }];"
+            },
+            "id": "node-04a",
+            "name": "4a. Normalize All (Seedream)",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                780,
+                -200
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// <=4 images: download and pass as base64 data URI to Seedance.\nconst { seedanceKey, images } = $input.first().json;\nconst result = [];\n\nfor (const img of images) {\n  let finalRef = img.imageRef;\n  let errorMsg = null;\n\n  try {\n    const imgResponse = await this.helpers.httpRequest({\n      method: 'GET',\n      url: img.imageRef,\n      encoding: 'arraybuffer',\n      returnFullResponse: true,\n      followRedirect: true,\n      timeout: 30000\n    });\n    const contentType = imgResponse.headers['content-type'] || 'image/jpeg';\n    const mimeType = contentType.split(';')[0].trim();\n    const base64 = Buffer.from(imgResponse.body).toString('base64');\n    finalRef = `data:${mimeType};base64,${base64}`;\n  } catch (err) {\n    errorMsg = 'Download failed: ' + err.message;\n  }\n\n  result.push({ fileName: img.fileName, imageRef: finalRef, normalized: false, errorMsg });\n}\n\nreturn [{ json: { seedanceKey, images: result } }];"
+            },
+            "id": "node-04b",
+            "name": "4b. Download Images (No Normalize)",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                780,
+                200
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Generate videos for ALL images via Seedance.\nconst { seedanceKey, images } = $input.first().json;\nconst results = [];\n\nfor (const img of images) {\n  let taskId = null;\n  let taskStatus = null;\n  let errorMsg = img.errorMsg || null;\n\n  try {\n    const res = await this.helpers.httpRequest({\n      method: 'POST',\n      url: 'https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks',\n      headers: { 'Authorization': `Bearer ${seedanceKey}`, 'Content-Type': 'application/json' },\n      body: JSON.stringify({\n        model: 'seedance-1-5-pro-251215',\n        content: [\n          { type: 'text', text: 'Animate this image with a smooth, slow cinematic camera movement. Keep the scene visually faithful to the original.' },\n          { type: 'image_url', image_url: { url: img.imageRef } }\n        ],\n        generate_audio: false,\n        ratio: 'adaptive',\n        duration: 5,\n        watermark: false\n      }),\n      timeout: 60000\n    });\n    taskId = res.id || res.task_id || null;\n    taskStatus = res.status || null;\n    if (!taskId) errorMsg = (errorMsg ? errorMsg + ' | ' : '') + 'No task_id: ' + JSON.stringify(res).slice(0, 200);\n  } catch (err) {\n    errorMsg = (errorMsg ? errorMsg + ' | ' : '') + 'Seedance error: ' + err.message;\n  }\n\n  results.push({\n    fileName: img.fileName,\n    normalized: img.normalized,\n    task_id: taskId,\n    task_status: taskStatus,\n    status: taskId ? 'submitted' : 'failed',\n    error: errorMsg\n  });\n}\n\nconst succeeded = results.filter(r => r.status === 'submitted');\nconst failed = results.filter(r => r.status === 'failed');\n\nreturn [{\n  json: {\n    status: failed.length === 0 ? 'success' : (succeeded.length > 0 ? 'partial' : 'failed'),\n    total_images: results.length,\n    total_submitted: succeeded.length,\n    total_failed: failed.length,\n    note: 'Video generation is async. Poll the task_status_api with each task_id to get the final video URL.',\n    task_status_api: 'GET https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks/{task_id}',\n    videos: succeeded.map(r => ({ fileName: r.fileName, task_id: r.task_id, status: r.task_status, normalized: r.normalized })),\n    failed_images: failed.map(r => ({ fileName: r.fileName, error: r.error })),\n    generated_at: new Date().toISOString()\n  }\n}];"
+            },
+            "id": "node-05",
+            "name": "5. Generate Videos (Seedance)",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1040,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify($json, null, 2) }}",
+                "options": {
+                    "responseCode": 200
+                }
+            },
+            "id": "node-06",
+            "name": "6. Respond",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1,
+            "position": [
+                1300,
+                0
+            ]
+        }
+    ],
+    "connections": {
+        "1. Webhook": {
+            "main": [
+                [
+                    {
+                        "node": "2. Read Images",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "2. Read Images": {
+            "main": [
+                [
+                    {
+                        "node": "3. IF: More Than 4 Images?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "3. IF: More Than 4 Images?": {
+            "main": [
+                [
+                    {
+                        "node": "4a. Normalize All (Seedream)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "4b. Download Images (No Normalize)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "4a. Normalize All (Seedream)": {
+            "main": [
+                [
+                    {
+                        "node": "5. Generate Videos (Seedance)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "4b. Download Images (No Normalize)": {
+            "main": [
+                [
+                    {
+                        "node": "5. Generate Videos (Seedance)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "5. Generate Videos (Seedance)": {
+            "main": [
+                [
+                    {
+                        "node": "6. Respond",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "pinData": {},
+    "settings": {
+        "executionOrder": "v1",
+        "saveManualExecutions": true,
+        "callerPolicy": "workflowsFromSameOwner"
+    },
+    "staticData": null,
+    "tags": [
+        {
+            "name": "avacasa"
+        }
+    ],
+    "triggerCount": 1,
+    "versionId": "7.0.0"
+}

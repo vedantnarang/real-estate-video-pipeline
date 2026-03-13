@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Avacasa Video Studio — System Flowchart v2.0</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0a0a;
+            color: #f5f5f5;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #E3FBFF, #004AAD);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            color: #737373;
+            font-size: 1rem;
+            margin-bottom: 40px;
+        }
+        .mermaid {
+            width: 100%;
+            max-width: 1200px;
+        }
+        .legend {
+            margin-top: 40px;
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: #a3a3a3;
+        }
+        .legend-dot {
+            width: 14px; height: 14px;
+            border-radius: 4px;
+        }
+        .dot-frontend { background: #004AAD; }
+        .dot-backend { background: #16a34a; }
+        .dot-external { background: #f59e0b; }
+        .dot-database { background: #8b5cf6; }
+        .dot-user { background: #ec4899; }
+    </style>
+</head>
+<body>
+    <h1>Avacasa Video Studio v2.0</h1>
+    <p class="subtitle">End-to-End System Architecture Flowchart</p>
+
+    <div class="mermaid">
+flowchart TD
+    A["🖥️ User Opens React Web App<br/>(Vite + React on localhost:5173)"]
+    B["📝 Step 1: Input<br/>• Property Name (optional)<br/>• Upload Images or Paste URLs<br/>• Select Aspect Ratio<br/>• Toggle Clean & Enhance ON/OFF<br/>• API Keys (pre-filled)"]
+    C["📤 Step 2: Submit<br/>Frontend converts images to Base64<br/>POST /api/generate-videos"]
+    D["⚙️ FastAPI Backend<br/>(Python on localhost:8000)"]
+    E{"🧹 Step 3: Decision<br/>Clean & Enhance<br/>toggle ON?"}
+    F["✨ Normalize with Seedream API<br/>(seedream-5-0-260128)<br/>• Remove dealer logos & watermarks<br/>• Strip border frames & filters<br/>• Restore natural colors<br/>• Upscale to 2K resolution"]
+    G["🎬 Step 4: Video Generation<br/>BytePlus Seedance API<br/>(seedance-1-5-pro-251215)<br/>━━━━━━━━━━━━━━━<br/>STRICT BRAND RULES:<br/>• Zero hallucination policy<br/>• One slow camera movement only<br/>• No morphing or warping<br/>• Ambient natural audio only<br/>• User-selected aspect ratio"]
+    H["🔄 Step 5: Polling<br/>Frontend polls API every 10s<br/>per task_id"]
+    I{"📊 Status?"}
+    J["⏳ Running<br/>(Spinner)"]
+    K["❌ Failed<br/>(Error shown)"]
+    L["✅ Step 6: Succeeded!<br/>• Extract .mp4 URL<br/>• Auto-open in new tab<br/>• Show download link"]
+    M{"🏠 Property Name<br/>provided?"}
+    N["💾 Step 7: Auto-Save<br/>POST /api/save-video<br/>SQLite DB (avacasa_history.db)"]
+    O["📂 Step 8: Property Vault<br/>• Accordion list of properties<br/>• Expand to see video links<br/>• Copy / View buttons<br/>• Delete entire property"]
+    P["⏭️ Skip Save"]
+
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    E -- "ON" --> F
+    E -- "OFF" --> G
+    F --> G
+    G --> H
+    H --> I
+    I -- "Running" --> J
+    J -- "Wait 10s" --> H
+    I -- "Failed" --> K
+    I -- "Succeeded" --> L
+    L --> M
+    M -- "YES" --> N
+    M -- "NO" --> P
+    N --> O
+    O -- "Delete Property" --> O
+
+    style A fill:#004AAD,stroke:#004AAD,color:#fff
+    style B fill:#004AAD,stroke:#0059cc,color:#fff
+    style C fill:#004AAD,stroke:#0059cc,color:#fff
+    style D fill:#16a34a,stroke:#15803d,color:#fff
+    style E fill:#1e293b,stroke:#334155,color:#f1f5f9
+    style F fill:#f59e0b,stroke:#d97706,color:#000
+    style G fill:#f59e0b,stroke:#d97706,color:#000
+    style H fill:#004AAD,stroke:#0059cc,color:#fff
+    style I fill:#1e293b,stroke:#334155,color:#f1f5f9
+    style J fill:#3b82f6,stroke:#2563eb,color:#fff
+    style K fill:#ef4444,stroke:#dc2626,color:#fff
+    style L fill:#16a34a,stroke:#15803d,color:#fff
+    style M fill:#1e293b,stroke:#334155,color:#f1f5f9
+    style N fill:#8b5cf6,stroke:#7c3aed,color:#fff
+    style O fill:#8b5cf6,stroke:#7c3aed,color:#fff
+    style P fill:#525252,stroke:#404040,color:#d4d4d4
+    </div>
+
+    <div class="legend">
+        <div class="legend-item"><div class="legend-dot dot-frontend"></div> Frontend (React + Vite)</div>
+        <div class="legend-item"><div class="legend-dot dot-backend"></div> Backend (Python FastAPI)</div>
+        <div class="legend-item"><div class="legend-dot dot-external"></div> External APIs (BytePlus Seedream / Seedance)</div>
+        <div class="legend-item"><div class="legend-dot dot-database"></div> Database & History (SQLite)</div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            theme: 'dark',
+            themeVariables: {
+                darkMode: true,
+                background: '#0a0a0a',
+                primaryColor: '#004AAD',
+                primaryTextColor: '#f5f5f5',
+                lineColor: '#525252',
+                fontSize: '14px'
+            },
+            flowchart: {
+                htmlLabels: true,
+                curve: 'basis',
+                padding: 20
+            }
+        });
+    </script>
+</body>
+</html>
